@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thực Hành Đo Tần Số Sóng Âm</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Thư viện xuất PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Thiết lập Font chữ linh hoạt (Responsive) */
+        :root {
+            --main-font-size: 1rem; 
+            --large-font-size: 1.25rem;
+        }
+        @media (min-width: 1024px) {
+            :root {
+                --main-font-size: 1.15rem; 
+                --large-font-size: 1.4rem;
+            }
+        }
+        @media (min-width: 1536px) {
+            :root {
+                --main-font-size: 1.25rem; 
+                --large-font-size: 1.75rem;
+            }
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #e2e8f0;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        ::-webkit-scrollbar { width: 12px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Vùng hiển thị tự động co giãn */
+        .app-container {
+            width: 100%;
+            max-width: 1600px;
+            min-height: 85vh; /* Giữ độ cao cố định tránh giật trang */
+            background-color: #ffffff;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Hiệu ứng chuyển trang mềm mại */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+
+        .math {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+            font-size: var(--large-font-size);
+        }
+        .text-chu-chuan { font-size: var(--main-font-size); }
+        .text-chu-to { font-size: var(--large-font-size); line-height: 1.4; }
+        
+        /* Bảng số liệu */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: var(--main-font-size);
+        }
+        th, td {
+            border: 2px solid #fff;
+            padding: 12px;
+            text-align: center;
+        }
+        th { background-color: #d8b4e2; color: #333; font-weight: bold; }
+        td { background-color: #eadded; color: #000;}
+        .col-header { background-color: #c895d6; }
+
+        /* Style đặc biệt cho bảng lịch sử */
+        #historyTable th { background-color: #4ade80; color: #064e3b; border: 2px solid #fff; }
+        #historyTable td { background-color: #f0fdf4; color: #064e3b; border: 2px solid #fff; border-bottom: 2px solid #bbf7d0; }
+
+        /* Input trực tiếp trong bảng */
+        input[type="number"], input[type="text"] {
+            font-size: var(--main-font-size);
+            padding: 6px;
+            border: 2px solid #cbd5e1;
+            border-radius: 6px;
+            text-align: center;
+            background-color: white;
+            transition: all 0.3s;
+            color: #1e3a8a;
+            font-weight: bold;
+            width: 100%;
+        }
+        input[type="text"] { text-align: left; padding-left: 12px;}
+        
+        input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 5px rgba(59,130,246,0.5); }
+        
+        /* Cấu hình hiển thị nút mũi tên cho số thập phân */
+        input[type="number"] {
+            -webkit-appearance: auto !important;
+            -moz-appearance: auto !important;
+            appearance: auto !important;
+        }
+
+        input[type="number"]::-webkit-inner-spin-button, 
+        input[type="number"]::-webkit-outer-spin-button { 
+            -webkit-appearance: inner-spin-button !important;
+            display: block !important;
+            opacity: 1 !important; 
+            cursor: pointer;
+        }
+
+        /* Màn hình Dao động kí */
+        #oscope-container {
+            background-color: #1a1a1a;
+            border: 8px solid #cbd5e1;
+            border-radius: 12px;
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+            aspect-ratio: 5 / 3;
+            width: 100%;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+        .oscope-text { font-family: 'Courier New', Courier, monospace; color: #00ff00; position: absolute; font-size: 0.9rem; text-shadow: 0 0 5px #00ff00; }
+        @media (min-width: 1024px) { .oscope-text { font-size: 1.25rem; } }
+
+        /* Hiệu ứng nút bấm */
+        .btn-action { transition: all 0.2s; }
+        .btn-action:active { transform: scale(0.95); }
+
+        @keyframes strike-left {
+            0% { transform: rotate(-25deg); }
+            40% { transform: rotate(40deg); }
+            100% { transform: rotate(-25deg); }
+        }
+        .anim-strike { animation: strike-left 0.25s ease-in-out; }
+
+        .book-header {
+            color: #0070c0;
+            font-weight: bold;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container rounded-xl overflow-hidden p-4 lg:p-8 flex flex-col">
+        <!-- Header -->
+        <div class="book-header text-chu-to mb-4">
+            THỰC HÀNH ĐO TẦN SỐ SÓNG ÂM
+        </div>
+
+        <!-- Thanh Điều Hướng (Navigation Tabs) -->
+        <div class="flex justify-center gap-2 sm:gap-4 mb-6 border-b-2 border-gray-200 pb-4">
+            <button id="tab-lab" class="btn-action bg-blue-600 text-white px-4 sm:px-8 py-3 rounded-t-xl font-bold text-chu-chuan shadow-md transition-colors flex items-center gap-2">
+                <i class="fa-solid fa-flask"></i> <span class="hidden sm:inline">Phòng</span> Thí Nghiệm
+            </button>
+            <button id="tab-summary" class="btn-action bg-gray-200 text-gray-600 hover:bg-gray-300 px-4 sm:px-8 py-3 rounded-t-xl font-bold text-chu-chuan shadow-sm transition-colors flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-list"></i> Thống Kê <span id="stu-count" class="bg-red-500 text-white text-sm rounded-full px-2 py-0.5 ml-1">0</span>
+            </button>
+        </div>
+
+        <!-- ================= TRANG 1: PHÒNG THÍ NGHIỆM ================= -->
+        <div id="page-lab" class="flex flex-col lg:flex-row gap-6 lg:gap-8 flex-grow fade-in">
+            
+            <!-- Cột Trái: Trực quan hóa thí nghiệm -->
+            <div class="w-full lg:w-1/2 flex flex-col gap-6">
+                <!-- Dao động kí -->
+                <div id="oscope-container" class="relative flex flex-col">
+                    <canvas id="oscilloscope"></canvas>
+                    <div class="oscope-text" style="top: 10px; left: 15px;">CH1: 20 mV/DIV</div>
+                    <div class="oscope-text" style="top: 10px; right: 15px;">TRIGGER: AUTO</div>
+                    <div class="oscope-text" style="bottom: 15px; right: 15px; font-weight: bold; color: #ffff00;">TIME/DIV: 0.5 ms</div>
+                    
+                    <button id="btnRunStop" class="absolute top-2 left-1/2 -translate-x-1/2 bg-red-600 text-white px-4 py-1.5 rounded-md font-bold shadow-lg hover:bg-red-700 border-2 border-gray-400 transition-colors z-10 text-lg">
+                        RUN / STOP
+                    </button>
+                </div>
+
+                <!-- Dụng cụ và Nút thao tác -->
+                <div class="bg-blue-50 border-2 border-blue-200 rounded-xl p-4 flex flex-wrap items-center justify-between shadow-sm gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="relative flex items-center justify-center p-2 hidden sm:flex">
+                            <!-- SVG Âm thoa -->
+                            <svg viewBox="0 0 240 180" class="w-32 h-auto drop-shadow-md z-10">
+                                <rect x="20" y="110" width="200" height="50" fill="#8b4513" rx="4"/>
+                                <rect x="20" y="100" width="200" height="10" fill="#a0522d" rx="2"/>
+                                <ellipse cx="120" cy="135" rx="25" ry="12" fill="#3e1f0f" />
+                                <rect x="112" y="80" width="16" height="20" fill="#71717a" />
+                                <rect x="106" y="95" width="28" height="5" fill="#52525b" />
+                                <path d="M 85 20 L 85 80 Q 85 95 120 95 Q 155 95 155 80 L 155 20" fill="none" stroke="#d4d4d8" stroke-width="14" stroke-linecap="round" />
+                            </svg>
+                            
+                            <!-- Búa cao su -->
+                            <div id="rubber-hammer" class="absolute -top-2 -left-4 w-16 h-16 origin-bottom-left z-20 drop-shadow-xl" style="transform: rotate(-25deg);">
+                                <svg viewBox="0 0 100 100" class="w-full h-full">
+                                    <rect x="20" y="65" width="60" height="10" fill="#deb887" rx="5" transform="rotate(-45 50 50)" />
+                                    <rect x="65" y="15" width="20" height="40" fill="#27272a" rx="6" transform="rotate(-45 75 35)" />
+                                    <rect x="68" y="20" width="6" height="30" fill="#3f3f46" rx="3" transform="rotate(-45 75 35)" />
+                                </svg>
+                            </div>
+
+                            <!-- Hiệu ứng sóng âm -->
+                            <div id="wave-emitter" class="w-0 h-0 rounded-full border-4 border-blue-400 opacity-0 absolute left-1/2 top-1/4 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-30"></div>
+                        </div>
+
+                        <!-- Dropdown Lựa Chọn Âm Thoa -->
+                        <div class="flex flex-col gap-1">
+                            <label class="font-bold text-blue-800 text-sm whitespace-nowrap"><i class="fa-solid fa-music"></i> Chọn Âm Thoa:</label>
+                            <select id="forkSelect" class="border-2 border-blue-300 rounded-lg p-2 font-bold text-blue-900 bg-white cursor-pointer outline-none focus:border-blue-500 transition-colors shadow-sm">
+                                <option value="440">Âm Thoa A (440 Hz)</option>
+                                <option value="512">Âm Thoa B (512 Hz)</option>
+                                <option value="256">Âm Thoa C (256 Hz)</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <button id="btnHit" class="btn-action bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-4 md:py-4 md:px-6 rounded-full shadow-lg text-chu-to flex items-center gap-2 md:gap-3 flex-grow sm:flex-grow-0 justify-center">
+                        <i class="fa-solid fa-hammer"></i> Gõ Búa
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cột Phải: Bảng Số Liệu Điền Trực Tiếp -->
+            <div class="w-full lg:w-1/2 flex flex-col gap-6">
+                
+                <div class="bg-orange-50 border border-orange-200 p-4 rounded-xl relative shadow-sm">
+                    <p class="text-chu-to font-semibold text-orange-800 mb-2">Hướng dẫn:</p>
+                    <ul class="list-disc ml-8 text-chu-chuan text-gray-800 space-y-1">
+                        <li>Chọn loại âm thoa cần đo ở bảng bên trái.</li>
+                        <li>Gõ búa, ấn RUN/STOP để chốt sóng. Đọc chu kì trên trục ngang (1 ô lớn = 0.5 ms, 1 vạch nhỏ = 0.1 ms).</li>
+                        <li>Ước lượng vạch lẻ (Vd: 4.1 ô = 2.05 ms = 0.00205 s). Điền <span class="math">T (s)</span> vào bảng.</li>
+                        <li>Đo 3 lần, tự tính trung bình rồi nhấn Kiểm Tra.</li>
+                    </ul>
+                </div>
+
+                <!-- Thông tin học sinh & Bảng 10.1 -->
+                <div class="bg-white p-4 rounded-xl shadow border border-gray-200 flex-grow">
+                    <h3 class="text-chu-to font-bold text-blue-800 mb-3 text-center">Bảng 10.1: Kết quả đo tần số sóng âm</h3>
+                    
+                    <div class="flex flex-col sm:flex-row gap-4 mb-4">
+                        <div class="flex-grow flex items-center gap-2">
+                            <label class="font-bold text-gray-700 whitespace-nowrap">Họ Tên:</label>
+                            <input type="text" id="studentName" class="w-full" placeholder="Ví dụ: Nguyễn Văn A">
+                        </div>
+                        <div class="w-full sm:w-1/3 flex items-center gap-2">
+                            <label class="font-bold text-gray-700 whitespace-nowrap">Lớp:</label>
+                            <input type="text" id="studentClass" class="w-full" placeholder="11A1">
+                        </div>
+                    </div>
+
+                    <div id="pdf-export-area" class="bg-white p-4 rounded-xl shadow border border-gray-200">
+                        <h3 class="text-chu-to font-bold text-blue-800 mb-3 text-center">
+                            Bảng 10.1: Kết quả đo tần số sóng âm
+                        </h3>
+                        <table id="dataTable" class="w-full border-collapse border border-gray-300 text-center">
+                            <thead class="bg-gray-100">
+                            <tr>
+                                <th rowspan="2" class="col-header border p-2">Đại lượng</th>
+                                <th colspan="3" class="border p-2">Lần đo</th>
+                                <th rowspan="2" class="border p-2">Giá trị<br>trung bình</th>
+                            </tr>
+                            <tr>
+                                <th class="border p-2">Lần 1</th>
+                                <th class="border p-2">Lần 2</th>
+                                <th class="border p-2">Lần 3</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr>
+                                <td class="col-header text-left font-bold border p-2">Chu kì T (s)</td>
+                                <td><input type="number" id="t1" class="t-input border p-1" step="0.0001" placeholder="0.0021"></td>
+                                <td><input type="number" id="t2" class="t-input border p-1" step="0.0001"></td>
+                                <td><input type="number" id="t3" class="t-input border p-1" step="0.0001"></td>
+                                <td><input type="number" id="t_avg" step="0.0001" class="bg-blue-50 text-blue-800 border p-1" readonly></td>
+                            </tr>
+                            <tr>
+                                <td class="col-header text-left font-bold border p-2">Tần số f (Hz)</td>
+                                <td id="f1" class="font-bold text-gray-600 border p-2">-</td>
+                                <td id="f2" class="font-bold text-gray-600 border p-2">-</td>
+                                <td id="f3" class="font-bold text-gray-600 border p-2">-</td>
+                                <td><input type="number" id="f_avg" step="1" class="bg-red-50 text-red-700 border p-1" readonly></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <script>
+                    function calculate() {
+                        const t1 = parseFloat(document.getElementById("t1").value) || 0;
+                        const t2 = parseFloat(document.getElementById("t2").value) || 0;
+                        const t3 = parseFloat(document.getElementById("t3").value) || 0;
+
+                        const values = [t1, t2, t3].filter(v => v > 0);
+                        const avgT = values.length ? values.reduce((a,b)=>a+b,0)/values.length : 0;
+
+                        document.getElementById("t_avg").value = avgT.toFixed(4);
+
+                        // Tính tần số f = 1/T
+                        const f1 = t1 ? (1/t1).toFixed(0) : "-";
+                        const f2 = t2 ? (1/t2).toFixed(0) : "-";
+                        const f3 = t3 ? (1/t3).toFixed(0) : "-";
+
+                        document.getElementById("f1").textContent = f1;
+                        document.getElementById("f2").textContent = f2;
+                        document.getElementById("f3").textContent = f3;
+
+                        const fValues = values.map(v => 1/v);
+                        const avgF = fValues.length ? fValues.reduce((a,b)=>a+b,0)/fValues.length : 0;
+                        document.getElementById("f_avg").value = avgF.toFixed(0);
+                    }
+
+                    // Gắn sự kiện khi nhập dữ liệu
+                    document.querySelectorAll(".t-input").forEach(input => {
+                        input.addEventListener("input", calculate);
+                    });
+                    </script>
+
+                </div>
+
+                <!-- Nút Kiểm tra & Lưu và Nút Tạo Mẫu Thử -->
+                <div class="mt-4 flex flex-col md:flex-row justify-center gap-4">
+                    <button id="btnCheckAndSave" class="btn-action w-full md:w-auto bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-4 px-6 rounded-xl shadow-lg text-chu-to flex items-center justify-center gap-3 transition-colors">
+                        <i class="fa-solid fa-save text-2xl"></i> KIỂM TRA & LƯU LẠI
+                    </button>
+                    <button id="btnLoadSample" class="btn-action w-full md:w-auto bg-teal-500 hover:bg-teal-600 text-white font-bold py-4 px-6 rounded-xl shadow-lg text-chu-to flex items-center justify-center gap-3 transition-colors">
+                        <i class="fa-solid fa-vial text-2xl"></i> TẠO MẪU THỬ
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ================= TRANG 2: BẢNG TỔNG HỢP (THỐNG KÊ) ================= -->
+        <div id="page-summary" class="w-full flex-grow hidden fade-in flex flex-col">
+            <div class="bg-green-50 p-6 rounded-xl shadow-inner border border-green-300 flex-grow flex flex-col">
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                    <h3 class="text-chu-to font-bold text-green-800 uppercase flex items-center"><i class="fa-solid fa-users text-2xl mr-3"></i> Danh Sách Nộp Bài Của Lớp</h3>
+                    <button id="btnExportListPDF" class="btn-action bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-6 rounded-xl shadow text-chu-chuan flex items-center gap-3">
+                        <i class="fa-solid fa-file-pdf text-xl"></i> Tải Xuống PDF Bảng Thống Kê
+                    </button>
+                </div>
+                
+                <div id="pdf-export-area" class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 flex-grow">
+                    <div class="text-center font-bold text-2xl mb-6 text-gray-800">BẢNG TỔNG HỢP KẾT QUẢ ĐO TẦN SỐ SÓNG ÂM</div>
+                    <div class="overflow-x-auto">
+                        <table id="historyTable" class="w-full text-center table-auto">
+                            <thead>
+                                <tr>
+                                    <th class="py-4 px-2 w-16">STT</th>
+                                    <th class="py-4 px-4 text-left">Họ và Tên Học Sinh</th>
+                                    <th class="py-4 px-4 w-24">Lớp</th>
+                                    <th class="py-4 px-4 w-32">Chu kì T_tb (s)</th>
+                                    <th class="py-4 px-4 w-32">Tần số f_tb (Hz)</th>
+                                    <th class="py-4 px-4 w-32">Đánh Giá</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyBody">
+                                <tr>
+                                    <td colspan="6" class="py-8 text-gray-500 italic">Chưa có dữ liệu học sinh nộp bài. Vui lòng thực hiện thí nghiệm hoặc tạo mẫu thử!</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- ĐIỀU HƯỚNG TABS (CHUYỂN TRANG) ---
+        const tabLab = document.getElementById('tab-lab');
+        const tabSummary = document.getElementById('tab-summary');
+        const pageLab = document.getElementById('page-lab');
+        const pageSummary = document.getElementById('page-summary');
+
+        function switchPage(page) {
+            if (page === 'lab') {
+                pageLab.classList.remove('hidden');
+                pageSummary.classList.add('hidden');
+                
+                tabLab.className = "btn-action bg-blue-600 text-white px-4 sm:px-8 py-3 rounded-t-xl font-bold text-chu-chuan shadow-md transition-colors flex items-center gap-2";
+                tabSummary.className = "btn-action bg-gray-200 text-gray-600 hover:bg-gray-300 px-4 sm:px-8 py-3 rounded-t-xl font-bold text-chu-chuan shadow-sm transition-colors flex items-center gap-2";
+                
+                // Vẽ lại Canvas khi quay lại trang Lab tránh lỗi hiển thị
+                setTimeout(resizeCanvas, 50); 
+            } else {
+                pageLab.classList.add('hidden');
+                pageSummary.classList.remove('hidden');
+                
+                tabSummary.className = "btn-action bg-blue-600 text-white px-4 sm:px-8 py-3 rounded-t-xl font-bold text-chu-chuan shadow-md transition-colors flex items-center gap-2";
+                tabLab.className = "btn-action bg-gray-200 text-gray-600 hover:bg-gray-300 px-4 sm:px-8 py-3 rounded-t-xl font-bold text-chu-chuan shadow-sm transition-colors flex items-center gap-2";
+            }
+        }
+
+        tabLab.addEventListener('click', () => switchPage('lab'));
+        tabSummary.addEventListener('click', () => switchPage('summary'));
+
+
+        // --- CẤU HÌNH DAO ĐỘNG KÍ ---
+        const canvas = document.getElementById('oscilloscope');
+        const ctx = canvas.getContext('2d');
+        
+        function resizeCanvas() {
+            // Chỉ resize khi trang Lab đang hiển thị để tránh lỗi kích thước 0
+            if (pageLab.classList.contains('hidden')) return;
+            const container = document.getElementById('oscope-container');
+            if (container.clientWidth > 0) {
+                canvas.width = container.clientWidth;
+                canvas.height = container.clientHeight;
+                drawGrid();
+                if (!isRinging) drawWave(); // Vẽ đường thẳng tĩnh
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        let isRinging = false;
+        let amplitude = 0;
+        let phase = 0;
+        let animationId;
+        let isFrozen = false;
+        
+        let currentFreq = 440; // Tần số mặc định ban đầu
+        const timePerDiv = 0.5;
+        const totalHorizontalDivs = 10;
+        const totalVerticalDivs = 6;
+        
+        function drawGrid() {
+            ctx.fillStyle = '#112211';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            const cellWidth = canvas.width / totalHorizontalDivs;
+            const cellHeight = canvas.height / totalVerticalDivs;
+            
+            ctx.beginPath();
+            ctx.strokeStyle = '#2a4a2a';
+            ctx.lineWidth = 1;
+            for(let i = 0; i <= totalHorizontalDivs; i++) {
+                ctx.moveTo(i * cellWidth, 0); ctx.lineTo(i * cellWidth, canvas.height);
+            }
+            for(let j = 0; j <= totalVerticalDivs; j++) {
+                ctx.moveTo(0, j * cellHeight); ctx.lineTo(canvas.width, j * cellHeight);
+            }
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#4a7a4a';
+            ctx.lineWidth = 2;
+            ctx.moveTo(0, canvas.height / 2); ctx.lineTo(canvas.width, canvas.height / 2);
+            ctx.moveTo(canvas.width / 2, 0); ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+
+            // Vẽ thêm vạch chia nhỏ
+            ctx.beginPath();
+            ctx.strokeStyle = '#4a7a4a';
+            ctx.lineWidth = 1;
+            for(let i = 0; i <= totalHorizontalDivs * 5; i++) {
+                let x = i * (cellWidth / 5);
+                ctx.moveTo(x, canvas.height/2 - 5);
+                ctx.lineTo(x, canvas.height/2 + 5);
+            }
+            for(let j = 0; j <= totalVerticalDivs * 5; j++) {
+                let y = j * (cellHeight / 5);
+                ctx.moveTo(canvas.width/2 - 5, y);
+                ctx.lineTo(canvas.width/2 + 5, y);
+            }
+            ctx.stroke();
+        }
+
+        function drawWave() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawGrid();
+
+            if (amplitude > 0.5) {
+                ctx.beginPath();
+                ctx.strokeStyle = '#00ff00';
+                ctx.lineWidth = 3;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = '#00ff00';
+
+                const screenTime = (totalHorizontalDivs * timePerDiv) / 1000;
+                const cyclesOnScreen = currentFreq * screenTime; 
+
+                for (let x = 0; x < canvas.width; x++) {
+                    const normalizedX = x / canvas.width;
+                    const noise = (Math.random() - 0.5) * 3;
+                    const y = (canvas.height / 2) - amplitude * Math.sin(normalizedX * cyclesOnScreen * 2 * Math.PI + phase) + noise;
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        function animateWave() {
+            if (isFrozen) return;
+
+            if (amplitude > 0.5) {
+                amplitude *= 0.995;
+                phase += 0.3;
+                drawWave();
+                animationId = requestAnimationFrame(animateWave);
+                
+                const waveCircle = document.getElementById('wave-emitter');
+                let size = parseFloat(waveCircle.style.width || 0);
+                size += 5;
+                if (size > 150) size = 0;
+                waveCircle.style.width = `${size}px`;
+                waveCircle.style.height = `${size}px`;
+                waveCircle.style.opacity = (1 - size/150) * (amplitude / (canvas.height/3));
+            } else {
+                amplitude = 0;
+                isRinging = false;
+                drawWave();
+                const waveCircle = document.getElementById('wave-emitter');
+                waveCircle.style.width = '0px'; waveCircle.style.height = '0px'; waveCircle.style.opacity = 0;
+                cancelAnimationFrame(animationId);
+            }
+        }
+
+        let audioCtx;
+        function playTuningForkSound() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(currentFreq, audioCtx.currentTime);
+            gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 15);
+            oscillator.connect(gainNode); gainNode.connect(audioCtx.destination);
+            oscillator.start(); oscillator.stop(audioCtx.currentTime + 15);
+        }
+
+        const btnRunStop = document.getElementById('btnRunStop');
+        btnRunStop.addEventListener('click', () => {
+            isFrozen = !isFrozen;
+            if (isFrozen) {
+                btnRunStop.classList.replace('bg-red-600', 'bg-green-600');
+                btnRunStop.classList.replace('hover:bg-red-700', 'hover:bg-green-700');
+                btnRunStop.innerText = 'STOPPED (Đã chốt)';
+                if (animationId) cancelAnimationFrame(animationId);
+            } else {
+                btnRunStop.classList.replace('bg-green-600', 'bg-red-600');
+                btnRunStop.classList.replace('hover:bg-green-700', 'hover:bg-red-700');
+                btnRunStop.innerText = 'RUN / STOP';
+                if (isRinging && amplitude > 0.5) animateWave();
+                else drawWave();
+            }
+        });
+
+        document.getElementById('btnHit').addEventListener('click', () => {
+            const hammer = document.getElementById('rubber-hammer');
+            hammer.classList.remove('anim-strike');
+            void hammer.offsetWidth; 
+            hammer.classList.add('anim-strike');
+
+            if (isFrozen) btnRunStop.click(); 
+
+            // Lấy tần số chuẩn từ hộp chọn Âm thoa và cộng thêm sai số tự nhiên
+            const baseFreq = parseFloat(document.getElementById('forkSelect').value);
+            currentFreq = baseFreq + (Math.random() * 10 - 5);
+
+            if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            playTuningForkSound();
+            
+            amplitude = canvas.height / 2.5;
+            phase = 0;
+            
+            if (!isRinging) {
+                isRinging = true;
+                animateWave();
+            }
+        });
+
+        // --- LOGIC TỰ ĐỘNG TÍNH F TỪ T NHẬP VÀO ---
+        const tInputs = document.querySelectorAll('.t-input');
+        tInputs.forEach((input, index) => {
+            input.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                const fCell = document.getElementById(`f${index + 1}`);
+                if (!isNaN(val) && val > 0) {
+                    fCell.innerText = Math.round(1 / val);
+                } else {
+                    fCell.innerText = '-';
+                }
+            });
+        });
+
+        // --- HỆ THỐNG QUẢN LÝ LỚP HỌC ---
+        let classResults = [];
+
+        document.getElementById('btnCheckAndSave').addEventListener('click', () => {
+            const stuName = document.getElementById('studentName').value.trim();
+            const stuClass = document.getElementById('studentClass').value.trim();
+
+            if (!stuName || !stuClass) {
+                alert("Bạn ới, vui lòng nhập đầy đủ Họ Tên và Lớp trước khi kiểm tra nhé!");
+                return;
+            }
+
+            const t1 = parseFloat(document.getElementById('t1').value);
+            const t2 = parseFloat(document.getElementById('t2').value);
+            const t3 = parseFloat(document.getElementById('t3').value);
+
+            if (isNaN(t1) || isNaN(t2) || isNaN(t3)) {
+                alert("Vui lòng nhập đầy đủ kết quả Chu kì T của cả 3 lần đo!");
+                return;
+            }
+
+            const tAvgInput = parseFloat(document.getElementById('t_avg').value);
+            const fAvgInput = parseFloat(document.getElementById('f_avg').value);
+            
+            if (isNaN(tAvgInput) || isNaN(fAvgInput)) {
+                alert("Vui lòng tự tính và điền đầy đủ cả 2 Giá trị trung bình!");
+                return;
+            }
+
+            // Tính trung bình thực tế
+            const f1 = 1/t1; const f2 = 1/t2; const f3 = 1/t3;
+            const tAvgReal = (t1 + t2 + t3) / 3;
+            const fAvgReal = (f1 + f2 + f3) / 3;
+
+            // Kiểm tra sai số
+            const isTCorrect = Math.abs(tAvgInput - tAvgReal) <= 0.0002;
+            const isFCorrect = Math.abs(fAvgInput - fAvgReal) <= 2;
+
+            if (isTCorrect && isFCorrect) {
+                alert(`Tuyệt vời! Tính toán chính xác. Kết quả của "${stuName}" đã được lưu lại.\n\nHãy nhấn sang tab "THỐNG KÊ" ở trên cùng để xem danh sách lớp nha!`);
+                
+                classResults.push({
+                    name: stuName,
+                    className: stuClass,
+                    tAvg: tAvgInput,
+                    fAvg: fAvgInput,
+                    status: "Chính Xác"
+                });
+
+                updateHistoryTable();
+                resetForm();
+            } else {
+                alert("Kết quả trung bình bạn tính chưa đúng rồi! Vui lòng kiểm tra lại phép cộng và phép chia nha.");
+                document.getElementById('t_avg').style.backgroundColor = '#fee2e2';
+                document.getElementById('f_avg').style.backgroundColor = '#fee2e2';
+            }
+        });
+
+        document.getElementById('btnLoadSample').addEventListener('click', () => {
+            const samples = [
+                { name: "Nguyễn Văn An", className: "11A1", tAvg: 0.0020, fAvg: 500, status: "Mẫu Thử" },
+                { name: "Trần Thị Bình", className: "11A1", tAvg: 0.0022, fAvg: 455, status: "Mẫu Thử" },
+                { name: "Lê Văn Cường", className: "11A2", tAvg: 0.0019, fAvg: 526, status: "Mẫu Thử" }
+            ];
+            samples.forEach(s => classResults.push(s));
+            updateHistoryTable();
+            alert("Đã nạp thành công 3 bạn mẫu thử!\n\nHãy chuyển sang tab THỐNG KÊ để xem nha (ﾉ◕ヮ◕)ﾉ*:･ﾟ✧");
+            
+            // Tự động nhảy sang trang thống kê luôn cho ngầu
+            switchPage('summary');
+        });
+
+        function updateHistoryTable() {
+            const tbody = document.getElementById('historyBody');
+            const stuCountBadge = document.getElementById('stu-count');
+            
+            // Cập nhật số lượng học sinh trên tab
+            stuCountBadge.innerText = classResults.length;
+
+            if (classResults.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-gray-500 italic">Chưa có dữ liệu học sinh nộp bài. Vui lòng thực hiện thí nghiệm hoặc tạo mẫu thử!</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            classResults.forEach((res, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-3 px-2 font-bold">${index + 1}</td>
+                    <td class="py-3 px-4 text-left font-semibold text-lg text-blue-900">${res.name}</td>
+                    <td class="py-3 px-2">${res.className}</td>
+                    <td class="py-3 px-2">${res.tAvg}</td>
+                    <td class="py-3 px-2 font-bold text-red-600 text-xl">${res.fAvg}</td>
+                    <td class="py-3 px-2"><span class="bg-green-500 text-white px-3 py-1 rounded-full text-sm shadow-sm">${res.status}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function resetForm() {
+            document.getElementById('studentName').value = '';
+            document.getElementById('t1').value = '';
+            document.getElementById('t2').value = '';
+            document.getElementById('t3').value = '';
+            document.getElementById('t_avg').value = '';
+            document.getElementById('f_avg').value = '';
+            
+            document.getElementById('f1').innerText = '-';
+            document.getElementById('f2').innerText = '-';
+            document.getElementById('f3').innerText = '-';
+
+            document.getElementById('t_avg').style.backgroundColor = '#eff6ff';
+            document.getElementById('f_avg').style.backgroundColor = '#fef2f2';
+            
+            if (isFrozen) btnRunStop.click();
+        }
+
+        // --- XUẤT PDF TOÀN BỘ DANH SÁCH LỚP ---
+        document.getElementById('btnExportListPDF').addEventListener('click', () => {
+            if(classResults.length === 0) {
+                alert("Dạ, bảng thống kê đang trống không, chưa có gì để xuất PDF đâu ạ! (´• ω •`)");
+                return;
+            }
+
+            const element = document.getElementById('pdf-export-area');
+            const opt = {
+                margin:       0.5,
+                filename:     'Bang_Thong_Ke_Thuc_Hanh_Song_Am.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2 },
+                jsPDF:        { unit: 'in', format: 'a4', orientation: 'landscape' } // Xoay ngang cho rộng rãi
+            };
+
+            html2pdf().set(opt).from(element).save();
+        });
+
+        // Khởi tạo ban đầu
+        window.onload = () => {
+            resizeCanvas();
+        };
+    </script>
+</body>
+</html>
